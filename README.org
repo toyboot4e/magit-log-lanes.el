@@ -1,1 +1,26 @@
 * magit-log-lanes.el
+
+Draw the graph of Magit's logs with Unicode, as [[https://github.com/jesseduffield/lazygit][lazygit]] does: =◯= commits,
+=⏣= merges, and lanes that bend with =╮ ╯ ├=.  The graph is laid out from the parents of each commit.
+
+** Install
+
+#+begin_src emacs-lisp
+(use-package magit-log-lanes
+  :vc (:url "https://github.com/toyboot4e/magit-log-lanes.el")
+  :after magit-log
+  :config (magit-log-lanes-mode))
+#+end_src
+
+=:vc= needs Emacs 30; on Emacs 29, run =M-x package-vc-install= with the URL instead.
+
+** Try it
+
+In a terminal, in a git repository with merges, without touching your configuration:
+
+#+begin_src sh
+emacs -Q -nw --init-directory "$(mktemp -d)" --eval '(progn
+  (package-vc-install "https://github.com/toyboot4e/magit-log-lanes.el")
+  (magit-log-lanes-mode)
+  (magit-log-all (list "--graph" "--decorate")))'
+#+end_src
