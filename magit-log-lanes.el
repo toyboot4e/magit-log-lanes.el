@@ -9,7 +9,7 @@
 
 ;;; Commentary:
 
-;; `magit-log-lanes-mode' draws the graph of Magit's logs with Unicode, as lazygit does: commits as
+;; `magit-log-lanes-mode' draws the graph of Magit's logs with Unicode, as lazygit does, with commits as
 ;; `magit-log-lanes-node', merges as `magit-log-lanes-merge', and lanes that bend with box-drawing characters. The graph
 ;; is laid out from the parents of each commit rather than taken from git, whose rows that only shift lanes go.
 
@@ -30,10 +30,10 @@
   "The glyph of a merge."
   :type 'string)
 
-;; Box-drawing glyph by the sides a cell connects: up 1, down 2, left 4, right 8
+;; Box-drawing glyph by the sides a cell connects, up 1, down 2, left 4 and right 8
 (defconst magit-log-lanes--graph-box " │││─╯╮┤─╰╭├─┴┬┼")
 
-;; While a graph log is inserted: t, or `first-parent'; nil once its output is redrawn
+;; While a graph log is inserted, t or `first-parent', and nil once its output is redrawn
 (defvar magit-log-lanes--graph nil)
 
 (defun magit-log-lanes--insert-log (fn keep-error revs &optional args files)
@@ -56,9 +56,10 @@
 
 (defun magit-log-lanes--draw-graph (first-parent)
   "Replace git's graph after point with one laid out from parents, as lazygit does.
-FIRST-PARENT says that the log follows only the first parent of each merge.  Git's rows that only shift lanes go; each
-remaining graph becomes spaces, which the washer's regexps match, with its glyphs in the `magit-log-lanes' property."
-  (let ((pipes nil)                   ; Lanes leaving the last row: (slot . hash), by slot
+FIRST-PARENT says that the log follows only the first parent of each merge.  Git's rows that only shift lanes go, and
+each remaining graph becomes spaces, which the washer's regexps match, with its glyphs in the `magit-log-lanes'
+property."
+  (let ((pipes nil)                   ; Lanes leaving the last row, as (slot . hash), by slot
         (lanes "")                    ; Their graph on a row without a commit
         rows)
     (while (not (eobp))

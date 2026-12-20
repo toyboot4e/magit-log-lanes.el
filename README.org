@@ -1,9 +1,9 @@
 * magit-log-lanes.el
 
-Draw the graph of Magit's logs with Unicode, as [[https://github.com/jesseduffield/lazygit][lazygit]] does: =◯= commits,
-=⏣= merges, and lanes that bend with =╮ ╯ ├=.  The graph is laid out from the parents of each commit.
+Draw the graph of Magit's logs with Unicode, as [[https://github.com/jesseduffield/lazygit][lazygit]] does, with =◯=
+commits, =⏣= merges, and lanes that bend with =╮ ╯ ├=.  The graph is laid out from the parents of each commit.
 
-Where git draws this, in a log of Magit:
+Where git draws this, in a log of Magit,
 
 #+begin_src text
 ,* Release 1.0
@@ -21,7 +21,7 @@ Where git draws this, in a log of Magit:
 ,* Initial commit
 #+end_src
 
-it draws this, with the commit hashes in front as before:
+it draws this, with the commit hashes in front as before.
 
 #+begin_src text
 ◯ Release 1.0
@@ -44,11 +44,11 @@ it draws this, with the commit hashes in front as before:
   :config (magit-log-lanes-mode))
 #+end_src
 
-=:vc= needs Emacs 30; on Emacs 29, run =M-x package-vc-install= with the URL instead.
+=:vc= needs Emacs 30.  On Emacs 29, run =M-x package-vc-install= with the URL instead.
 
 ** Try it
 
-In a terminal, in a git repository with merges, without touching your configuration:
+In a terminal, in a git repository with merges, without touching your configuration, run
 
 #+begin_src sh
 emacs -Q -nw --init-directory "$(mktemp -d)" --eval '(progn
