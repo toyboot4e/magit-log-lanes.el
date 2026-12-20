@@ -33,15 +33,31 @@
 ;; Box-drawing glyph by the sides a cell connects, up 1, down 2, left 4 and right 8
 (defconst magit-log-lanes--graph-box " │││─╯╮┤─╰╭├─┴┬┼")
 
-;; While a graph log is inserted, t or `first-parent', and nil once its output is redrawn
+;; While a graph log is inserted, a plist of how, and nil once its output is redrawn
 (defvar magit-log-lanes--graph nil)
+
+(defconst magit-log-lanes--filter-regexp
+  (concat "\\`\\(?:--\\(?:no-merges\\|merges\\|grep\\|author\\|committer\\|since\\|after\\|until\\|before"
+          "\\|min-parents\\|max-parents\\)\\|-[SG]\\)")
+  "Arguments of git log that leave out commits whose children it shows.")
+
+(defun magit-log-lanes--how (args)
+  "How to draw the graph of a log of ARGS, as a plist.
+:first-parent says that it follows only the first parent of each merge, :filtered that it leaves out commits whose
+children it shows, and :limit how many commits it shows at most."
+  (list :first-parent (and (member "--first-parent" args) t)
+        :filtered (and (seq-find (lambda (arg) (string-match-p magit-log-lanes--filter-regexp arg)) args) t)
+        :limit (seq-some (lambda (arg)
+                           (and (string-match "\\`\\(?:-n\\|--max-count=\\)\\([0-9]+\\)\\'" arg)
+                                (string-to-number (match-string 1 arg))))
+                         args)))
 
 (defun magit-log-lanes--insert-log (fn keep-error revs &optional args files)
   "Call FN with KEEP-ERROR, REVS, ARGS and FILES, asking git for parents when ARGS draw a graph."
   (if (and (member "--graph" args) (not (member "--reverse" args)))
       (let ((magit-log-heading-format
              (string-replace "--format=" "--format=%%x1e%%H %%P%%x1e" magit-log-heading-format))
-            (magit-log-lanes--graph (if (member "--first-parent" args) 'first-parent t)))
+            (magit-log-lanes--graph (magit-log-lanes--how args)))
         (funcall fn keep-error revs args files))
     (funcall fn keep-error revs args files)))
 
@@ -54,12 +70,25 @@
       (aset chars (* 2 node) (string-to-char glyph)))
     (string-trim-right (concat chars) " +")))
 
-(defun magit-log-lanes--draw-graph (first-parent)
+(defun magit-log-lanes--shown (limit filtered)
+  "The commits that the log after point shows, as a hash table, or nil when every parent counts.
+A parent that the log leaves out gets no lane, as it will not come.  A log cut at LIMIT shows the parents below its
+last row, whose lanes run off its bottom as git draws them, unless FILTERED says that it leaves out commits too."
+  (let ((shown (make-hash-table :test #'equal)))
+    (save-excursion
+      (while (re-search-forward "\x1e\\([0-9a-f]+\\) " nil t)
+        (puthash (match-string-no-properties 1) t shown)))
+    (unless (and limit (not filtered) (>= (hash-table-count shown) limit))
+      shown)))
+
+(defun magit-log-lanes--draw-graph (how)
   "Replace git's graph after point with one laid out from parents, as lazygit does.
-FIRST-PARENT says that the log follows only the first parent of each merge.  Git's rows that only shift lanes go, and
-each remaining graph becomes spaces, which the washer's regexps match, with its glyphs in the `magit-log-lanes'
-property."
-  (let ((pipes nil)                   ; Lanes leaving the last row, as (slot . hash), by slot
+HOW is a plist of how, as `magit-log-lanes--how' makes it.  Git's rows that only shift lanes go, and each remaining
+graph becomes spaces, which the washer's regexps match, with its glyphs in the `magit-log-lanes' property."
+  (let ((first-parent (plist-get how :first-parent))
+        (shown (magit-log-lanes--shown (plist-get how :limit) (plist-get how :filtered)))
+        (pipes nil)                   ; Lanes leaving the last row, as (slot . hash), by slot
+        (ended nil)                   ; The slot of the last row's commit, when no lane left it
         (lanes "")                    ; Their graph on a row without a commit
         rows)
     (while (not (eobp))
@@ -74,8 +103,12 @@ property."
                ;; `--left-right' marks the node with its side
                (side (cond ((string-search "<" run) "<") ((string-search ">" run) ">")))
                (parents (if first-parent (seq-take parents 1) parents))
+               (parents (if shown (seq-filter (lambda (parent) (gethash parent shown)) parents) parents))
+               ;; A commit that no lane leads to keeps off the slot of one just above whose lane ended, which would
+               ;; pass for its child
                (pos (or (car (rassoc hash pipes))
-                        (if pipes (1+ (car (car (last pipes)))) 0)))
+                        (let ((free (if pipes (1+ (car (car (last pipes)))) 0)))
+                          (if (eql free ended) (1+ free) free))))
                (ends (cl-loop for (slot . h) in pipes
                               when (and (equal h hash) (/= slot pos)) collect slot))
                (continuing (seq-remove (lambda (p) (equal (cdr p) hash)) pipes))
@@ -146,7 +179,8 @@ property."
                     (add slot 1)
                     (add s 2)
                     (span s slot))))))
-            (setq pipes (sort next (lambda (a b) (< (car a) (car b)))))
+            (setq pipes (sort next (lambda (a b) (< (car a) (car b))))
+                  ended (and (null parents) pos))
             (setq lanes nil)
             (push (list bol len (magit-log-lanes--graph-string
                                  bits pos (cond (side)
@@ -174,9 +208,9 @@ property."
 
 (defun magit-log-lanes--wash-rev (&rest _)
   (when magit-log-lanes--graph
-    (let ((first-parent (eq magit-log-lanes--graph 'first-parent)))
+    (let ((how magit-log-lanes--graph))
       (setq magit-log-lanes--graph nil)
-      (save-excursion (magit-log-lanes--draw-graph first-parent)))))
+      (save-excursion (magit-log-lanes--draw-graph how)))))
 
 (defun magit-log-lanes--wash-log (&rest _)
   (save-excursion

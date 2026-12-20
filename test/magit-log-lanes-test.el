@@ -68,4 +68,65 @@
                                      "◯ Initial commit\n")))))
         (magit-log-lanes-mode (if was 1 -1))))))
 
+(defun magit-log-lanes-test--graph (args)
+  "The graph that a log of main with ARGS draws, without the commit hashes and the note of more history."
+  (let ((was magit-log-lanes-mode))
+    (unwind-protect
+        (progn
+          (magit-log-lanes-mode 1)
+          (with-current-buffer (magit-log-setup-buffer (list "main") args nil)
+            (replace-regexp-in-string
+             "Type \\+ to show more history" ""
+             (replace-regexp-in-string "^[0-9a-f]+ " "" (buffer-substring-no-properties (point-min) (point-max))))))
+      (magit-log-lanes-mode (if was 1 -1)))))
+
+(defmacro magit-log-lanes-test--in-repo (&rest body)
+  "Run BODY in a new repository with merges of two branches, between other commits on main."
+  (declare (indent 0))
+  `(let ((default-directory (file-name-as-directory (make-temp-file "magit-log-lanes" t)))
+         (magit-log-lanes-test--time 0))
+     (magit-log-lanes-test--git "init" "-q" "-b" "main")
+     (magit-log-lanes-test--commit "r")
+     (magit-log-lanes-test--git "checkout" "-q" "-b" "f")
+     (magit-log-lanes-test--commit "f1")
+     (magit-log-lanes-test--git "checkout" "-q" "main")
+     (magit-log-lanes-test--commit "m1")
+     (magit-log-lanes-test--merge "f")
+     (magit-log-lanes-test--commit "m2")
+     (magit-log-lanes-test--git "checkout" "-q" "-b" "h")
+     (magit-log-lanes-test--commit "h1")
+     (magit-log-lanes-test--git "checkout" "-q" "main")
+     (magit-log-lanes-test--commit "m3")
+     (magit-log-lanes-test--merge "h")
+     (magit-log-lanes-test--commit "m4")
+     ,@body))
+
+(ert-deftest magit-log-lanes-test-hidden-parents ()
+  "A log that leaves out commits draws no lane to them, and a commit that no lane leads to keeps off the slot of one
+just above that ended."
+  (skip-unless (executable-find "git"))
+  (magit-log-lanes-test--in-repo
+    (should (equal (magit-log-lanes-test--graph (list "--graph" "--no-merges"))
+                   (concat "◯ m4\n"
+                           "  ◯ h1\n"
+                           "╭─╯ ◯ m3\n"
+                           "◯───╯ m2\n"
+                           "  ◯ f1\n"
+                           "╭─╯ ◯ m1\n"
+                           "◯───╯ r\n")))
+    (should (equal (magit-log-lanes-test--graph (list "--graph" "--grep=^m[0-9]"))
+                   (concat "◯ m4\n"
+                           "  ◯ m3\n"
+                           "  ◯ m2\n"
+                           "◯ m1\n")))))
+
+(ert-deftest magit-log-lanes-test-cut-log ()
+  "A log cut at its limit draws the lanes to the parents below its last row, as git does."
+  (skip-unless (executable-find "git"))
+  (magit-log-lanes-test--in-repo
+    (should (equal (magit-log-lanes-test--graph (list "--graph" "-n3"))
+                   (concat "◯ m4\n"
+                           "⏣─╮ Merge branch 'h'\n"
+                           "│ ◯ h1\n")))))
+
 ;;; magit-log-lanes-test.el ends here
