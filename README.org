@@ -3,6 +3,38 @@
 Draw the graph of Magit's logs with Unicode, as [[https://github.com/jesseduffield/lazygit][lazygit]] does: =◯= commits,
 =⏣= merges, and lanes that bend with =╮ ╯ ├=.  The graph is laid out from the parents of each commit.
 
+Where git draws this, in a log of Magit:
+
+#+begin_src text
+,* Release 1.0
+,*   Merge branch 'feature'
+|\
+| * Finish the lexer
+| * Draft the lexer
+,* |   Merge branch 'hotfix'
+|\ \
+| * | Handle empty input
+|/ /
+,* / Fix the README
+|/
+,* Add parser
+,* Initial commit
+#+end_src
+
+it draws this, with the commit hashes in front as before:
+
+#+begin_src text
+◯ Release 1.0
+⏣─╮ Merge branch 'feature'
+│ ◯ Finish the lexer
+│ ◯ Draft the lexer
+⏣─┼─╮ Merge branch 'hotfix'
+│ │ ◯ Handle empty input
+◯─┼─╯ Fix the README
+◯─╯ Add parser
+◯ Initial commit
+#+end_src
+
 ** Install
 
 #+begin_src emacs-lisp
