@@ -46,7 +46,7 @@
     (funcall fn keep-error revs args files)))
 
 (defun magit-log-lanes--graph-string (bits &optional node glyph)
-  "The graph of a row from the sides each cell connects, with GLYPH at slot NODE."
+  "The graph of a row from BITS, the sides each cell connects, with GLYPH at slot NODE."
   (let ((chars (make-vector (length bits) nil)))
     (dotimes (col (length bits))
       (aset chars col (aref magit-log-lanes--graph-box (aref bits col))))
@@ -56,8 +56,8 @@
 
 (defun magit-log-lanes--draw-graph (first-parent)
   "Replace git's graph after point with one laid out from parents, as lazygit does.
-Git's rows that only shift lanes go; each remaining graph becomes spaces, which the washer's regexps match, with its
-glyphs in the `magit-log-lanes' property."
+FIRST-PARENT says that the log follows only the first parent of each merge.  Git's rows that only shift lanes go; each
+remaining graph becomes spaces, which the washer's regexps match, with its glyphs in the `magit-log-lanes' property."
   (let ((pipes nil)                   ; Lanes leaving the last row: (slot . hash), by slot
         (lanes "")                    ; Their graph on a row without a commit
         rows)
