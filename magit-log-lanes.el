@@ -75,7 +75,8 @@ children it shows, and :limit how many commits it shows at most."
 (defun magit-log-lanes--shown (limit filtered)
   "The commits that the log after point shows, as a hash table, or nil when every parent counts.
 A parent that the log leaves out gets no lane, as it will not come.  A log cut at LIMIT shows the parents below its
-last row, whose lanes run off its bottom as git draws them, unless FILTERED says that it leaves out commits too."
+last row, whose lanes run off its bottom as lazygit draws them, even those that a range leaves out, unless FILTERED says
+that it leaves out commits too."
   (let ((shown (make-hash-table :test #'equal)))
     (save-excursion
       (while (re-search-forward "\x1e\\([0-9a-f]+\\) " nil t)

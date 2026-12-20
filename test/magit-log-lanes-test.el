@@ -187,4 +187,33 @@ just above that ended."
                         "^[0-9a-f]+ " "" (buffer-substring-no-properties (point-min) (point-max)))))))
         (magit-log-lanes-mode (if was 1 -1))))))
 
+(ert-deftest magit-log-lanes-test-range-cut ()
+  "A range log cut short draws the lanes to the parents below its last row, as lazygit does, even those that the range
+leaves out."
+  (skip-unless (executable-find "git"))
+  (magit-log-lanes-test--in-new-repo
+    (magit-log-lanes-test--commit "r")
+    (magit-log-lanes-test--git "checkout" "-q" "-b" "f")
+    (magit-log-lanes-test--commit "f1")
+    (magit-log-lanes-test--git "checkout" "-q" "main")
+    (magit-log-lanes-test--commit "m1")
+    (magit-log-lanes-test--git "checkout" "-q" "-b" "g")
+    (magit-log-lanes-test--merge "f")
+    (magit-log-lanes-test--commit "g1")
+    (magit-log-lanes-test--git "checkout" "-q" "main")
+    (magit-log-lanes-test--merge "g")
+    (let ((was magit-log-lanes-mode))
+      (unwind-protect
+          (progn
+            (magit-log-lanes-mode 1)
+            (with-current-buffer (magit-log-setup-buffer (list "f..main") (list "--graph" "-n3") nil)
+              ;; The graphs alone
+              (should (equal (mapcar (lambda (line)
+                                       (replace-regexp-in-string "\\`[0-9a-f]+ \\(.*?\\) [[:alnum:]].*" "\\1" line))
+                                     (seq-take (split-string (buffer-substring-no-properties (point-min) (point-max))
+                                                             "\n")
+                                               3))
+                             '("⏣─╮" "│ ◯" "│ ⏣─╮")))))
+        (magit-log-lanes-mode (if was 1 -1))))))
+
 ;;; magit-log-lanes-test.el ends here
