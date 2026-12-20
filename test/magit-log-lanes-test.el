@@ -129,4 +129,62 @@ just above that ended."
                            "⏣─╮ Merge branch 'h'\n"
                            "│ ◯ h1\n")))))
 
+(defmacro magit-log-lanes-test--in-new-repo (&rest body)
+  "Run BODY in a new repository."
+  (declare (indent 0))
+  `(let ((default-directory (file-name-as-directory (make-temp-file "magit-log-lanes" t)))
+         (magit-log-lanes-test--time 0))
+     (magit-log-lanes-test--git "init" "-q" "-b" "main")
+     ,@body))
+
+(ert-deftest magit-log-lanes-test-diff-lines-like-lanes ()
+  "A line of a diff made of the characters of git's lanes stays."
+  (skip-unless (executable-find "git"))
+  (magit-log-lanes-test--in-new-repo
+    (with-temp-file "doc.md" (insert "a\n//\nb\n"))
+    (magit-log-lanes-test--commit "r")
+    (magit-log-lanes-test--git "checkout" "-q" "-b" "f")
+    (magit-log-lanes-test--commit "f1")
+    (magit-log-lanes-test--git "checkout" "-q" "main")
+    (with-temp-file "doc.md" (insert "a\n//\nc\n"))
+    (magit-log-lanes-test--commit "m1")
+    (magit-log-lanes-test--merge "f")
+    (should (string-match-p "^ *│ │  //$" (magit-log-lanes-test--graph (list "--graph" "-p"))))))
+
+(ert-deftest magit-log-lanes-test-lane-limit ()
+  "A limit of git's lanes, which this graph does not need, leaves it as it is."
+  (skip-unless (executable-find "git"))
+  (magit-log-lanes-test--in-repo
+    (should (equal (magit-log-lanes-test--graph (list "--graph" "--graph-lane-limit=1"))
+                   (magit-log-lanes-test--graph (list "--graph"))))))
+
+(ert-deftest magit-log-lanes-test-merge-into-crossed-lane ()
+  "A merge's parent that joins a lane that another lane crosses on its row still shows its join."
+  (skip-unless (executable-find "git"))
+  (magit-log-lanes-test--in-new-repo
+    (magit-log-lanes-test--commit "r")
+    (magit-log-lanes-test--git "checkout" "-q" "-b" "p2")
+    (magit-log-lanes-test--commit "P2")
+    (magit-log-lanes-test--git "checkout" "-q" "main")
+    (magit-log-lanes-test--commit "P1")
+    (magit-log-lanes-test--merge "p2")
+    (magit-log-lanes-test--git "branch" "c")
+    (magit-log-lanes-test--git "branch" "b" "p2")
+    (magit-log-lanes-test--git "checkout" "-q" "c")
+    (magit-log-lanes-test--commit "C")
+    (magit-log-lanes-test--git "checkout" "-q" "b")
+    (magit-log-lanes-test--commit "B")
+    (magit-log-lanes-test--git "checkout" "-q" "main")
+    (magit-log-lanes-test--commit "A")
+    (let ((was magit-log-lanes-mode))
+      (unwind-protect
+          (progn
+            (magit-log-lanes-mode 1)
+            (with-current-buffer (magit-log-setup-buffer (list "main" "b" "c") (list "--graph") nil)
+              (should (string-search
+                       "⏣─┼─┤ Merge branch 'p2'\n"
+                       (replace-regexp-in-string
+                        "^[0-9a-f]+ " "" (buffer-substring-no-properties (point-min) (point-max)))))))
+        (magit-log-lanes-mode (if was 1 -1))))))
+
 ;;; magit-log-lanes-test.el ends here

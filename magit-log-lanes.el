@@ -55,7 +55,9 @@ children it shows, and :limit how many commits it shows at most."
 (defun magit-log-lanes--insert-log (fn keep-error revs &optional args files)
   "Call FN with KEEP-ERROR, REVS, ARGS and FILES, asking git for parents when ARGS draw a graph."
   (if (and (member "--graph" args) (not (member "--reverse" args)))
-      (let ((magit-log-heading-format
+      ;; Git marks the commits past its lane limit with rows that this graph does not parse, nor needs
+      (let ((args (seq-remove (lambda (arg) (string-prefix-p "--graph-lane-limit=" arg)) args))
+            (magit-log-heading-format
              (string-replace "--format=" "--format=%%x1e%%H %%P%%x1e" magit-log-heading-format))
             (magit-log-lanes--graph (magit-log-lanes--how args)))
         (funcall fn keep-error revs args files))
@@ -90,12 +92,13 @@ graph becomes spaces, which the washer's regexps match, with its glyphs in the `
         (pipes nil)                   ; Lanes leaving the last row, as (slot . hash), by slot
         (ended nil)                   ; The slot of the last row's commit, when no lane left it
         (lanes "")                    ; Their graph on a row without a commit
+        (width 0)                     ; The width of git's graph, to which it pads each row of a commit
         rows)
     (while (not (eobp))
       (cond
        ((looking-at "\\([-_/|\\*o<>. ]*\\)\x1e\\([0-9a-f]+\\) ?\\([0-9a-f ]*\\)\x1e")
         (let* ((bol (point))
-               (len (- (match-end 1) bol))
+               (len (setq width (- (match-end 1) bol)))
                (seg (list (match-end 1) (match-end 0)))
                (run (match-string-no-properties 1))
                (hash (match-string-no-properties 2))
@@ -141,8 +144,12 @@ graph becomes spaces, which the washer's regexps match, with its glyphs in the `
              for first = t then nil
              for k = (and (not first)
                           (let ((k (car (rassoc p continuing))))
-                            (and k (cl-loop for i from (1+ (min pos k)) below (max pos k)
-                                            never (or (assq i continuing) (assq i next)))
+                            ;; Only where no other line of the row passes the join, which would hide it
+                            (and k (not (cdr (member p parents)))
+                                 (cl-loop for i from (1+ (min pos k)) below (max pos k)
+                                          never (or (assq i continuing) (assq i next)))
+                                 (cl-loop for e in (append ends (mapcar #'car next))
+                                          never (< 0 (* (- k pos) (- e k))))
                                  k)))
              do (cond
                  (k (push k pinned)
@@ -187,10 +194,11 @@ graph becomes spaces, which the washer's regexps match, with its glyphs in the `
                                                 ((cdr parents) magit-log-lanes-merge)
                                                 (t magit-log-lanes-node))))
                   rows))))
-       ((looking-at "[|/\\_ ]*[/\\_][|/\\_ ]*$")
+       ((and (looking-at "[|/\\_ ]*$")
+             (string-match-p "[/\\_]" (buffer-substring (point) (min (pos-eol) (+ (point) width)))))
         (push (list (point)) rows))
        (t
-        (looking-at "\\(?:\\(?:[| ] \\)*|\\(?: \\|$\\)\\)?")
+        (looking-at (format ".\\{0,%d\\}" width))
         (unless lanes
           (let ((bits (make-vector (if pipes (+ 2 (* 2 (car (car (last pipes))))) 0) 0)))
             (pcase-dolist (`(,slot . ,_) pipes) (aset bits (* 2 slot) 3))
